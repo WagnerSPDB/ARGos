@@ -1,0 +1,25 @@
+# Pesos dos modelos
+weights/*
+!weights/README.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Variáveis de ambiente e configurações privadas
+.env
+.streamlit/secrets.toml
+
+# Imagens e resultados locais
+uploads/
+outputs/
+logs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/

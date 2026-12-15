@@ -1,0 +1,13 @@
+name: argos
+services:
+  app:
+    build: .
+    image: argos:0.3
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./weights:/app/weights:ro
+    environment:
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+      STREAMLIT_SERVER_FILE_WATCHER_TYPE: none
