@@ -2,7 +2,7 @@ name: argos
 services:
   app:
     build: .
-    image: argos:0.3
+    image: argos:0.4
     ports:
       - "127.0.0.1:8501:8501"
     volumes:

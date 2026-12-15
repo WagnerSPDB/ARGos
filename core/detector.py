@@ -47,3 +47,24 @@ def detect(model, image):
     crop_box = (max(0,box[0]-CROP_MARGIN),max(0,box[1]-CROP_MARGIN),
                 min(image.width,box[2]+CROP_MARGIN),min(image.height,box[3]+CROP_MARGIN))
     return Detection(annotated,image.crop(crop_box),score,ms,box,crop_box)
+
+
+def square_crop_box(crop_box, image_size):
+    """Expande a ROI existente para 1:1, sem cortar pixels nem preencher fora da imagem.
+
+    Em bordas, desloca o quadrado mantendo a caixa original completamente contida.
+    Retorna None se a imagem não comportar um quadrado desse tamanho.
+    Coordenadas no padrão PIL: (left, top, right, bottom), com final exclusivo.
+    """
+    if crop_box is None:
+        return None
+    width, height = image_size
+    x0, y0, x1, y1 = crop_box
+    if not (0 <= x0 < x1 <= width and 0 <= y0 < y1 <= height):
+        raise ValueError("Caixa de recorte inválida.")
+    side = max(x1 - x0, y1 - y0)
+    if side > min(width, height):
+        return None
+    left = max(0, min((x0 + x1 - side) // 2, width - side))
+    top = max(0, min((y0 + y1 - side) // 2, height - side))
+    return left, top, left + side, top + side

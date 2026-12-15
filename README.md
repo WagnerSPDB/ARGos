@@ -1,4 +1,4 @@
-# ARGos v0.3 — Análise Retiniana de Glaucoma
+# ARGos v0.4 — Análise Retiniana de Glaucoma
 
 Projeto completo e independente em Streamlit + Docker, para demonstração acadêmica.
 Não necessita das versões anteriores nem de novo treinamento.
@@ -64,3 +64,12 @@ Os dados externos foram avaliados com recortes previamente produzidos; a execuç
 ## Estrutura
 
 `core/detector.py`: localização e recorte; `core/classifier.py`: carregamento e classificação; `core/pipeline.py`: leitura de imagens; `app.py`: interface; `verify_weights.py`: teste dos pesos locais.
+
+## Novidades da v0.4
+
+- Navegação lateral com botões: Nova análise e Sobre. O item ativo tem fundo escuro; não há controles de rádio.
+- Metodologia, informações dos pesos, limiares e tempos de inferência foram concentrados em Sobre. A imagem e o resultado da última análise permanecem na sessão ao navegar.
+- Em Sobre, após concluir uma análise, use "Comparar com recorte quadrado". O experimento amplia a caixa com margem original para uma região 1:1, expandindo apenas o menor eixo sempre que possível. Se necessário, desloca o quadrado para dentro dos limites sem eliminar a ROI original. Se não houver espaço suficiente, o experimento é interrompido.
+- O recorte experimental é passado pelo mesmo CLAHE, letterbox e normalização, usando o mesmo checkpoint. A saída tem 224 × 224 sem barras adicionadas pelo letterbox, pois o recorte já é quadrado. Regiões escuras já presentes na fundoscopia podem continuar visíveis.
+- O experimento mostra os escores das duas abordagens, mas não altera o resultado principal. O recorte de referência e o limiar permanecem inalterados. Não transferir as métricas reportadas no TCC ao fluxo quadrado sem nova avaliação em conjunto rotulado.
+- Para atualizar uma instalação anterior, copie os arquivos do ZIP para a raiz do projeto (preserve seus pesos e a pasta .git) e execute docker compose up --build.
