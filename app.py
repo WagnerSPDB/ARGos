@@ -3,6 +3,7 @@ from core.pipeline import prepare_image
 from core.presentation import result_notice
 from core.report import generate_report
 from datetime import datetime, timezone
+from core.download_weights import garantir_pesos_vit
 from core.detector import (
     WEIGHTS as YOLO_WEIGHTS, CONFIDENCE, IMGSZ, CROP_MARGIN,
     load_detector, detect, square_crop_box,
@@ -125,6 +126,19 @@ def show_result_dialog(detection, result):
 st.session_state.setdefault("page", "Nova análise")
 st.session_state.setdefault("upload_generation", 0)
 page = st.session_state["page"]
+@st.cache_resource
+def preparar_pesos_vit():
+    garantir_pesos_vit(VIT_WEIGHTS)
+    return True
+
+
+if not VIT_WEIGHTS.is_file():
+    try:
+        with st.spinner("Baixando pesos do ViT-B/16..."):
+            preparar_pesos_vit()
+    except Exception as exc:
+        st.error(f"Erro ao baixar os pesos: {exc}")
+        st.stop()
 yolo_version, vit_version = version(YOLO_WEIGHTS), version(VIT_WEIGHTS)
 
 # Invalidar também quando os pesos mudam enquanto o usuário está em Sobre.
