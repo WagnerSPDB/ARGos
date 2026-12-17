@@ -1,5 +1,8 @@
 import streamlit as st
 from core.pipeline import prepare_image
+from core.presentation import result_notice
+from core.report import generate_report
+from datetime import datetime, timezone
 from core.detector import (
     WEIGHTS as YOLO_WEIGHTS, CONFIDENCE, IMGSZ, CROP_MARGIN,
     load_detector, detect, square_crop_box,
@@ -74,7 +77,7 @@ def navigate(page):
 
 
 def clear_result():
-    for key in ("analysis", "signature", "experiment"):
+    for key in ("analysis", "signature", "experiment", "analysis_failure", "analysis_at", "report_pdf"):
         st.session_state.pop(key, None)
 
 
@@ -105,6 +108,20 @@ def classify_roi(crop, weight_version):
         return classify(model, crop, mean, std)
 
 
+@st.dialog("Resultado da análise", width="small")
+def show_result_dialog(detection, result):
+    notice = result_notice(detection, result)
+    getattr(st, notice.status)(f"**{notice.title}**")
+    st.write(notice.message)
+    if notice.score is not None:
+        st.metric("Escore da classe glaucoma", f"{notice.score:.4f}")
+        st.caption("Escore do modelo, não uma probabilidade clínica de doença.")
+    st.caption("Uso acadêmico. Não substitui a avaliação profissional.")
+    if st.button("Fechar", key="close_classification_modal", type="primary", use_container_width=True):
+        # A chamada do diálogo só ocorre no clique de Analisar, não neste rerun.
+        st.rerun()
+
+
 st.session_state.setdefault("page", "Nova análise")
 st.session_state.setdefault("upload_generation", 0)
 page = st.session_state["page"]
@@ -126,7 +143,7 @@ with st.sidebar:
             use_container_width=True, on_click=navigate, args=(label,),
         )
     st.divider()
-    st.caption("Protótipo acadêmico • v0.4")
+    st.caption("Protótipo acadêmico • v0.6")
 
 if page == "Nova análise":
     st.markdown(
@@ -156,9 +173,9 @@ if page == "Nova análise":
             clear_result()
             st.button("Limpar imagem", on_click=clear_upload)
         else:
-            left, right = st.columns([2, 1])
+            left, right = st.columns([1, 2])
             with left:
-                st.image(preview.preview, caption="Imagem original", use_container_width=True)
+                st.image(preview.preview, caption="Imagem original", width=preview.preview.width)
             with right:
                 st.subheader("Imagem selecionada")
                 st.write(name)
@@ -174,6 +191,10 @@ if page == "Nova análise":
                          disabled=yolo_version is None or vit_version is None):
                 st.session_state.pop("analysis", None)
                 st.session_state.pop("experiment", None)
+                st.session_state.pop("analysis_failure", None)
+                st.session_state.pop("report_pdf", None)
+                st.session_state.pop("analysis_at", None)
+                detection, result = None, None
                 try:
                     with st.spinner("Localizando o disco óptico..."):
                         detector, lock = cached_detector(YOLO_WEIGHTS, yolo_version)
@@ -188,13 +209,20 @@ if page == "Nova análise":
                             error = f"Falha na classificação: {exc}"
                     st.session_state["analysis"] = (detection, result, error)
                 except Exception as exc:
-                    st.error(f"Falha na detecção: {exc}")
+                    st.session_state["analysis_failure"] = f"Falha na detecção: {exc}"
+                st.session_state["analysis_at"] = datetime.now(timezone.utc)
+                # Uma única abertura ao fim de cada execução solicitada.
+                show_result_dialog(detection, result)
+
+            if st.session_state.get("analysis_failure"):
+                st.error(st.session_state["analysis_failure"])
+                st.warning("Análise inconclusiva: nenhuma classificação válida foi produzida.")
 
             analysis = st.session_state.get("analysis")
             if analysis is not None:
                 detection, result, error = analysis
                 st.subheader("Etapas do processamento")
-                a, b, c = st.columns(3)
+                a, b = st.columns(2)
                 with a:
                     st.image(detection.annotated, caption="Localização do disco óptico", use_container_width=True)
                 with b:
@@ -202,9 +230,6 @@ if page == "Nova análise":
                         st.image(detection.crop, caption="Recorte do disco óptico", use_container_width=True)
                     else:
                         st.warning("Disco óptico não localizado")
-                with c:
-                    if result is not None:
-                        st.image(result.model_input, caption="Imagem preparada", use_container_width=True)
                 if detection.crop is None:
                     st.error("Análise inconclusiva: não foi possível localizar o disco óptico com confiança suficiente.")
                     st.write("Nenhuma classificação foi realizada. Tente outra imagem completa e nítida.")
@@ -225,6 +250,29 @@ if page == "Nova análise":
                     st.progress(result.score)
                     st.caption("Escore do modelo, não uma probabilidade clínica de doença. "
                                "Os detalhes técnicos desta análise estão em Sobre.")
+            if analysis is not None or st.session_state.get("analysis_failure"):
+                st.divider()
+                st.subheader("Relatório da análise")
+                st.caption("PDF com a localização do disco óptico e a classificação, incluindo os dados técnicos disponíveis.")
+                try:
+                    if st.session_state.get("report_pdf") is None:
+                        report_detection, report_result = analysis[:2] if analysis is not None else (None, None)
+                        analyzed_at = st.session_state.setdefault("analysis_at", datetime.now(timezone.utc))
+                        st.session_state["report_pdf"] = generate_report(
+                            name, preview.original, report_detection, report_result,
+                            analyzed_at, sig[0],
+                        )
+                    analyzed_at = st.session_state["analysis_at"]
+                    st.download_button(
+                        "Baixar relatório em PDF",
+                        data=st.session_state["report_pdf"],
+                        file_name=f"ARGos_relatorio_{analyzed_at.strftime('%Y%m%d_%H%M%S')}.pdf",
+                        mime="application/pdf", type="primary", use_container_width=True,
+                        key="download_analysis_report",
+                    )
+                except Exception:
+                    st.error("Não foi possível gerar o PDF. O resultado da análise permanece disponível.")
+
 else:
     st.title("Sobre o ARGos")
     st.write("ARGos — Análise Retiniana de Glaucoma é um sistema acadêmico de auxílio à triagem em imagens de fundoscopia.")
@@ -306,12 +354,10 @@ else:
             with l:
                 st.markdown("**Recorte de referência**")
                 st.image(detection.crop, caption=f"{detection.crop.width} × {detection.crop.height} px", use_container_width=True)
-                st.image(result.model_input, caption="Entrada 224 × 224", use_container_width=True)
                 st.metric("Escore de glaucoma", f"{result.score:.6f}")
             with r:
                 st.markdown("**Recorte quadrado experimental**")
                 st.image(square, caption=f"{square.width} × {square.height} px", use_container_width=True)
-                st.image(alternative.model_input, caption="Entrada 224 × 224", use_container_width=True)
                 st.metric("Escore de glaucoma", f"{alternative.score:.6f}")
             st.write(f"Diferença de escore (quadrado − referência): {alternative.score - result.score:+.6f}")
             st.warning("Uma diferença de escore não indica qual recorte é melhor. "
@@ -323,7 +369,7 @@ else:
     st.write("A classificação pode conter erros, inclusive em imagens de boa qualidade. "
              "O limiar foi escolhido exploratoriamente com apoio dos resultados externos. "
              "O protótipo não foi validado para uso clínico e não substitui avaliação profissional.")
-    st.caption("Autor: Wagner Vasconcelos • Versão 0.4")
+    st.caption("Autor: Wagner Vasconcelos • Versão 0.6")
 
 st.divider()
 st.caption("ARGos · Protótipo de pesquisa · Não substitui avaliação profissional.")

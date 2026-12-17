@@ -16,5 +16,5 @@ def prepare_image(data: bytes) -> Preview:
             raise ValueError("Imagem excede 25 megapixels.")
         image = ImageOps.exif_transpose(source).convert("RGB")
     preview = image.copy()
-    preview.thumbnail((768, 768))
+    preview.thumbnail((300, 300))
     return Preview(image, preview, perf_counter()-start)

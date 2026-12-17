@@ -1,4 +1,4 @@
-# ARGos v0.4 — Análise Retiniana de Glaucoma
+# ARGos v0.6 — Análise Retiniana de Glaucoma
 
 Projeto completo e independente em Streamlit + Docker, para demonstração acadêmica.
 Não necessita das versões anteriores nem de novo treinamento.
@@ -73,3 +73,19 @@ Os dados externos foram avaliados com recortes previamente produzidos; a execuç
 - O recorte experimental é passado pelo mesmo CLAHE, letterbox e normalização, usando o mesmo checkpoint. A saída tem 224 × 224 sem barras adicionadas pelo letterbox, pois o recorte já é quadrado. Regiões escuras já presentes na fundoscopia podem continuar visíveis.
 - O experimento mostra os escores das duas abordagens, mas não altera o resultado principal. O recorte de referência e o limiar permanecem inalterados. Não transferir as métricas reportadas no TCC ao fluxo quadrado sem nova avaliação em conjunto rotulado.
 - Para atualizar uma instalação anterior, copie os arquivos do ZIP para a raiz do projeto (preserve seus pesos e a pasta .git) e execute docker compose up --build.
+
+## Novidades da v0.5
+
+- A análise abre um diálogo nativo do Streamlit ao concluir, com mensagem de triagem positiva, negativa ou análise inconclusiva (disco não encontrado ou falha do processamento).
+- O diálogo mostra o escore do modelo quando há classificação válida. Fechar o diálogo mantém o resultado e as imagens na página, sem executar novamente a inferência.
+- O preview da imagem carregada tem até 300 × 300 px, preservando a proporção e evitando ampliação de imagens pequenas. A imagem original permanece intacta para o detector.
+- Nenhum peso, parâmetro de inferência, limiar, recorte de referência ou experimento quadrado foi modificado.
+
+## Novidades da v0.6
+
+- A interface exibe somente a fundoscopia anotada e o recorte original, sem a visualização da entrada pré-processada do ViT. O protocolo de inferência permanece inalterado. A comparação experimental também não mostra entradas pré-processadas.
+- Após uma tentativa de análise, o botão **Baixar relatório em PDF** exporta um relatório acadêmico único com os resultados do YOLO e do ViT, identificação da imagem, data/hora UTC da análise, parâmetros, tempos e imagens disponíveis.
+- Relatórios de análises inconclusivas também são disponibilizados: quando uma etapa não é realizada, seus valores são marcados como indisponíveis, não substituídos por zero.
+- O PDF é gerado em memória usando ReportLab; não dispara uma nova inferência nem grava automaticamente imagens ou relatórios no servidor. Contém a fundoscopia e o nome do arquivo, portanto compartilhe-o apenas com autorização. Não constitui laudo médico.
+- O relatório se refere exclusivamente à análise principal, e não ao experimento quadrado da página Sobre.
+- Recrie a imagem Docker para instalar a nova dependência: `docker compose up --build`.
